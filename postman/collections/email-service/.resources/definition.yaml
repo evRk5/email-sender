@@ -1,0 +1,4 @@
+$kind: collection
+name: Email Service Smoke Checks
+variables:
+  baseUrl: 'http://localhost:1003'

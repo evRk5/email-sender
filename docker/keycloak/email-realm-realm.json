@@ -1,0 +1,50 @@
+{
+  "realm": "email-realm",
+  "enabled": true,
+  "sslRequired": "none",
+  "roles": {
+    "client": {
+      "email-client": [
+        { "name": "email-send-role" },
+        { "name": "email-user-role" }
+      ]
+    }
+  },
+  "clients": [
+    {
+      "clientId": "email-client",
+      "protocol": "openid-connect",
+      "enabled": true,
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "${DEV_KEYCLOAK_CLIENT_SECRET}",
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "fullScopeAllowed": true,
+      "defaultClientScopes": ["roles"],
+      "protocolMappers": [
+        {
+          "name": "email API audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.client.audience": "email-client",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        }
+      ]
+    }
+  ],
+  "users": [
+    {
+      "username": "service-account-email-client",
+      "enabled": true,
+      "serviceAccountClientId": "email-client",
+      "clientRoles": {
+        "email-client": ["email-send-role", "email-user-role"]
+      }
+    }
+  ]
+}

@@ -1,0 +1,81 @@
+services:
+  app:
+    build: .
+    environment:
+      SERVER_PORT: "1003"
+      DB_URL: jdbc:postgresql://postgres:5432/email
+      DB_USERNAME: email
+      DB_PASSWORD: ${DEV_DB_PASSWORD:?Set DEV_DB_PASSWORD in .env}
+      JWT_ISSUER_URI: http://localhost:${KEYCLOAK_PORT:-8081}/realms/email-realm
+      JWT_JWK_SET_URI: http://keycloak:8080/realms/email-realm/protocol/openid-connect/certs
+      JWT_AUDIENCE: email-client
+      KEYCLOAK_CLIENT_ID: email-client
+      SMTP_HOST: mailpit
+      SMTP_PORT: "1025"
+      SMTP_FROM: sender@example.test
+      SMTP_AUTH: "false"
+      SMTP_STARTTLS: "false"
+      OPENAPI_ENABLED: "true"
+    ports:
+      - "127.0.0.1:${APP_PORT:-1003}:1003"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
+      mailpit:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "--max-time", "3", "http://127.0.0.1:1003/actuator/health/readiness"]
+      interval: 5s
+      timeout: 4s
+      retries: 10
+      start_period: 30s
+    stop_grace_period: 40s
+
+  postgres:
+    image: postgres:18.7-bookworm
+    environment:
+      POSTGRES_DB: email
+      POSTGRES_USER: email
+      POSTGRES_PASSWORD: ${DEV_DB_PASSWORD:?Set DEV_DB_PASSWORD in .env}
+    volumes:
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", 'pg_isready -h 127.0.0.1 -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.2
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KC_HOSTNAME: http://localhost:${KEYCLOAK_PORT:-8081}
+      KC_HEALTH_ENABLED: "true"
+      DEV_KEYCLOAK_CLIENT_SECRET: ${DEV_KEYCLOAK_CLIENT_SECRET:?Set DEV_KEYCLOAK_CLIENT_SECRET in .env}
+    ports:
+      - "127.0.0.1:${KEYCLOAK_PORT:-8081}:8080"
+    volumes:
+      - ./docker/keycloak/email-realm-realm.json:/opt/keycloak/data/import/email-realm-realm.json:ro
+    healthcheck:
+      test:
+        - CMD
+        - /bin/bash
+        - -ec
+        - >-
+          exec 3<>/dev/tcp/127.0.0.1/9000;
+          printf 'GET /health/ready HTTP/1.0\r\n\r\n' >&3;
+          grep -q '^HTTP/1\.[01] 200' <&3
+      interval: 5s
+      timeout: 4s
+      retries: 20
+      start_period: 30s
+
+  mailpit:
+    image: axllent/mailpit:v1.34.1
+    ports:
+      - "127.0.0.1:${MAILPIT_PORT:-8025}:8025"
+
+volumes:
+  postgres-data:

@@ -1,0 +1,18 @@
+$kind: http-request
+name: Reject anonymous send
+method: POST
+url: '{{baseUrl}}/email-sender/emails'
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: '{}'
+order: 2000
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |
+      pm.test("An anonymous send requires a bearer token", () => {
+        pm.response.to.have.status(401);
+        pm.expect(pm.response.headers.get("WWW-Authenticate")).to.match(/^Bearer/i);
+      });
