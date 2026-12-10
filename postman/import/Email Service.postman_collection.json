@@ -1,0 +1,378 @@
+{
+  "info": {
+    "name": "Email Service Integration Checks",
+    "description": "Gets a Keycloak token and checks sends, email history, error responses, and health on the local Compose stack.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{accessToken}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:1003"
+    }
+  ],
+  "item": [
+    {
+      "name": "Get local Keycloak token",
+      "request": {
+        "method": "POST",
+        "auth": {
+          "type": "noauth"
+        },
+        "header": [],
+        "url": "{{keycloakBaseUrl}}/realms/{{keycloakRealm}}/protocol/openid-connect/token",
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "grant_type",
+              "value": "client_credentials",
+              "type": "text"
+            },
+            {
+              "key": "client_id",
+              "value": "{{keycloakClientId}}",
+              "type": "text"
+            },
+            {
+              "key": "client_secret",
+              "value": "{{keycloakClientSecret}}",
+              "type": "text"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.environment.set(\"accessToken\", \"\");",
+              "pm.test(\"Keycloak issues an access token\", () => {",
+              "  pm.response.to.have.status(200);",
+              "  const token = pm.response.json().access_token;",
+              "  pm.expect(Boolean(token)).to.equal(true);",
+              "  pm.environment.set(\"accessToken\", token);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Send an email",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/email-sender/emails",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"to\": \"inbox@example.test\",\n  \"subject\": \"Postman integration test\",\n  \"body\": \"Local test message\"\n}\n",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"The relay accepted the email and the API assigned an ID\", () => {",
+              "  pm.response.to.have.status(201);",
+              "  const email = pm.response.json();",
+              "  pm.expect(email.id).to.be.a(\"number\").above(0);",
+              "  pm.expect(email.status).to.eql(\"SENT\");",
+              "  pm.expect(email.recipient).to.eql(\"inbox@example.test\");",
+              "  pm.expect(email.subject).to.eql(\"Postman integration test\");",
+              "  pm.expect(email.body).to.eql(\"Local test message\");",
+              "  pm.collectionVariables.set(\"emailId\", String(email.id));",
+              "  pm.collectionVariables.set(\"createdEmail\", JSON.stringify(email));",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "List email history",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/email-sender/emails?page=0&size=1&sort=id,desc",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "email-sender",
+            "emails"
+          ],
+          "query": [
+            {
+              "key": "page",
+              "value": "0"
+            },
+            {
+              "key": "size",
+              "value": "1"
+            },
+            {
+              "key": "sort",
+              "value": "id,desc"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"The requested page contains the newly sent email\", () => {",
+              "  pm.response.to.have.status(200);",
+              "  const page = pm.response.json();",
+              "  pm.expect(page.number).to.eql(0);",
+              "  pm.expect(page.size).to.eql(1);",
+              "  pm.expect(page.pageable).to.include({ pageNumber: 0, pageSize: 1, offset: 0, paged: true });",
+              "  pm.expect(page.sort).to.include({ sorted: true, unsorted: false, empty: false });",
+              "  pm.expect(page.content).to.have.lengthOf(1);",
+              "  pm.expect(page.content[0]).to.deep.equal(JSON.parse(pm.collectionVariables.get(\"createdEmail\")));",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Get an email by ID",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/email-sender/emails/{{emailId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"The saved email matches the send response\", () => {",
+              "  pm.response.to.have.status(200);",
+              "  pm.expect(pm.response.json()).to.deep.equal(JSON.parse(pm.collectionVariables.get(\"createdEmail\")));",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject an invalid recipient",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/email-sender/emails",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"to\":\"invalid\",\"subject\":\"Invalid recipient\",\"body\":\"Local test message\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"An invalid recipient returns 400\", () => {",
+              "  pm.response.to.have.status(400);",
+              "  const error = pm.response.json();",
+              "  pm.expect(error).to.include({ success: false, statusCode: 400 });",
+              "  pm.expect(error.data).to.deep.include({",
+              "    field: \"to\", message: \"Recipient must be an email address\"",
+              "  });",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject an unsupported sort field",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/email-sender/emails?sort=invalid",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "email-sender",
+            "emails"
+          ],
+          "query": [
+            {
+              "key": "sort",
+              "value": "invalid"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"An unsupported sort returns 400\", () => {",
+              "  pm.response.to.have.status(400);",
+              "  pm.expect(pm.response.json()).to.include({",
+              "    success: false, statusCode: 400, message: \"Unsupported email sort field: invalid\"",
+              "  });",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Get a missing email",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/email-sender/emails/9223372036854775807"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"A missing record returns 404\", () => {",
+              "  pm.response.to.have.status(404);",
+              "  pm.expect(pm.response.json()).to.include({ success: false, statusCode: 404 });",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject anonymous send",
+      "request": {
+        "method": "POST",
+        "auth": {
+          "type": "noauth"
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/email-sender/emails",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"to\":\"inbox@example.test\",\"subject\":\"Anonymous test\",\"body\":\"Local test message\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Anonymous send returns 401\", () => {",
+              "  pm.response.to.have.status(401);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Check liveness",
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "noauth"
+        },
+        "header": [],
+        "url": "{{baseUrl}}/actuator/health/liveness"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Liveness is up\", () => {",
+              "  pm.response.to.have.status(200);",
+              "  pm.expect(pm.response.json().status).to.eql(\"UP\");",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Check readiness",
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "noauth"
+        },
+        "header": [],
+        "url": "{{baseUrl}}/actuator/health/readiness"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Readiness is up\", () => {",
+              "  pm.response.to.have.status(200);",
+              "  pm.expect(pm.response.json().status).to.eql(\"UP\");",
+              "});"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

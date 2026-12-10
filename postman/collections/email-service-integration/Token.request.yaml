@@ -1,0 +1,24 @@
+$kind: http-request
+name: Get local Keycloak token
+method: POST
+url: '{{keycloakBaseUrl}}/realms/{{keycloakRealm}}/protocol/openid-connect/token'
+order: 100
+auth:
+  type: noauth
+body:
+  type: urlencoded
+  content:
+    grant_type: client_credentials
+    client_id: '{{keycloakClientId}}'
+    client_secret: '{{keycloakClientSecret}}'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |
+      pm.environment.set("accessToken", "");
+      pm.test("Keycloak issues an access token", () => {
+        pm.response.to.have.status(200);
+        const token = pm.response.json().access_token;
+        pm.expect(Boolean(token)).to.equal(true);
+        pm.environment.set("accessToken", token);
+      });

@@ -6,10 +6,12 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import lombok.Getter;
+import lombok.AllArgsConstructor;
 import lombok.Setter;
 
 @Getter
 @Setter
+@AllArgsConstructor
 @Schema(
         name = "CreateEmailRequest",
         description = "Request payload used to send an email"
@@ -23,7 +25,7 @@ public class CreateEmailRequestDTO {
             maxLength = 254
     )
     @NotBlank
-    @Email
+    @Email(message = "Recipient must be an email address")
     @Size(max = 254)
     @Pattern(regexp = "[^\\p{Cntrl}]+")
     private String to;

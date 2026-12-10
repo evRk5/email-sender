@@ -1,0 +1,15 @@
+$kind: http-request
+name: Check readiness
+method: GET
+url: '{{baseUrl}}/actuator/health/readiness'
+order: 8000
+auth:
+  type: noauth
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |
+      pm.test("Readiness is up", () => {
+        pm.response.to.have.status(200);
+        pm.expect(pm.response.json().status).to.eql("UP");
+      });

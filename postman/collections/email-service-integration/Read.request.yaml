@@ -1,0 +1,13 @@
+$kind: http-request
+name: Get an email by ID
+method: GET
+url: '{{baseUrl}}/email-sender/emails/{{emailId}}'
+order: 3000
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |
+      pm.test("The saved email matches the send response", () => {
+        pm.response.to.have.status(200);
+        pm.expect(pm.response.json()).to.deep.equal(JSON.parse(pm.collectionVariables.get("createdEmail")));
+      });

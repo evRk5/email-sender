@@ -1,0 +1,23 @@
+$kind: http-request
+name: List email history
+method: GET
+url: '{{baseUrl}}/email-sender/emails?page=0&size=1&sort=id,desc'
+order: 2000
+queryParams:
+  page: '0'
+  size: '1'
+  sort: 'id,desc'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |
+      pm.test("The requested page contains the newly sent email", () => {
+        pm.response.to.have.status(200);
+        const page = pm.response.json();
+        pm.expect(page.number).to.eql(0);
+        pm.expect(page.size).to.eql(1);
+        pm.expect(page.pageable).to.include({ pageNumber: 0, pageSize: 1, offset: 0, paged: true });
+        pm.expect(page.sort).to.include({ sorted: true, unsorted: false, empty: false });
+        pm.expect(page.content).to.have.lengthOf(1);
+        pm.expect(page.content[0]).to.deep.equal(JSON.parse(pm.collectionVariables.get("createdEmail")));
+      });

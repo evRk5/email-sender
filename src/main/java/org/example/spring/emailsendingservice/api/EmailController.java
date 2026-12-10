@@ -9,8 +9,10 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.example.spring.emailsendingservice.common.endpoints.EmailEndpoints;
+import org.example.spring.emailsendingservice.common.exceptions.InvalidEmailSortException;
 import org.example.spring.emailsendingservice.dto.email.CreateEmailRequestDTO;
 import org.example.spring.emailsendingservice.dto.email.EmailResponseDTO;
+import org.example.spring.emailsendingservice.dto.email.EmailPageResponse;
 import org.example.spring.emailsendingservice.service.EmailService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -20,7 +22,6 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
-import org.springframework.web.server.ResponseStatusException;
 
 import java.util.Set;
 
@@ -54,17 +55,19 @@ public class EmailController {
             @ApiResponse(responseCode = "401", description = "Missing or invalid bearer token"),
             @ApiResponse(responseCode = "403", description = "Missing email read role")
     })
-    public ResponseEntity<Page<EmailResponseDTO>> getAllEmails(
+    public ResponseEntity<EmailPageResponse> getAllEmails(
             @PageableDefault(size = 20, sort = "id", direction = Sort.Direction.DESC) Pageable pageable) {
         Sort sort = pageable.getSort();
         if (sort.stream().anyMatch(order -> !SORT_FIELDS.contains(order.getProperty()))) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unsupported sort field");
+            throw new InvalidEmailSortException(sort.stream()
+                    .filter(order -> !SORT_FIELDS.contains(order.getProperty()))
+                    .findFirst().map(Sort.Order::getProperty).orElse("unknown"));
         }
         if (sort.getOrderFor("id") == null) {
             sort = sort.and(Sort.by("id"));
         }
-        return ResponseEntity.ok(emailService.getAllEmails(
-                PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(), sort)));
+        return ResponseEntity.ok(EmailPageResponse.from(emailService.getAllEmails(
+                PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(), sort))));
     }
     @PostMapping
     @Operation(summary = "Send an email", description = "Creates an email and submits it to the SMTP relay.")

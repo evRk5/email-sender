@@ -1,0 +1,13 @@
+$kind: http-request
+name: Get a missing email
+method: GET
+url: '{{baseUrl}}/email-sender/emails/9223372036854775807'
+order: 5000
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |
+      pm.test("A missing record returns 404", () => {
+        pm.response.to.have.status(404);
+        pm.expect(pm.response.json()).to.include({ success: false, statusCode: 404 });
+      });

@@ -1,0 +1,10 @@
+$kind: collection
+name: Email Service Integration Checks
+description: Gets a Keycloak token and checks sends, email history, error responses, and health on the local Compose stack.
+variables:
+  baseUrl: 'http://localhost:1003'
+auth:
+  type: bearer
+  credentials:
+    - key: token
+      value: '{{accessToken}}'

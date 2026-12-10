@@ -1,0 +1,16 @@
+name: Email Service Local
+values:
+  - key: baseUrl
+    value: 'http://localhost:1003'
+  - key: keycloakBaseUrl
+    value: 'http://localhost:8081'
+  - key: keycloakRealm
+    value: 'email-realm'
+  - key: keycloakClientId
+    value: 'email-client'
+  - key: keycloakClientSecret
+    value: ''
+    description: Set the local value from DEV_KEYCLOAK_CLIENT_SECRET in .env.
+  - key: accessToken
+    value: ''
+    description: Filled by Get local Keycloak token.

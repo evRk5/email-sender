@@ -1,0 +1,22 @@
+$kind: http-request
+name: Reject an invalid recipient
+method: POST
+url: '{{baseUrl}}/email-sender/emails'
+order: 4000
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: '{"to":"invalid","subject":"Invalid recipient","body":"Local test message"}'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |
+      pm.test("An invalid recipient returns 400", () => {
+        pm.response.to.have.status(400);
+        const error = pm.response.json();
+        pm.expect(error).to.include({ success: false, statusCode: 400 });
+        pm.expect(error.data).to.deep.include({
+          field: "to", message: "Recipient must be an email address"
+        });
+      });

@@ -75,6 +75,12 @@ Send a JSON object with `to`, `subject`, and `body`. The body limit is 32,768 ch
 
 `SENT` means the SMTP relay accepted the message for delivery. A timeout or a crash can leave delivery uncertain, and an interrupted attempt can remain `PENDING`. Check the relay's records before resending because each POST creates a new send attempt.
 
+### Test locally with Postman
+
+With the Compose stack running, import the [desktop collection](postman/import/Email%20Service.postman_collection.json) and [local environment](postman/import/Email%20Service%20Local.postman_environment.json) into the Postman desktop app. Select **Email Service Local** and set the local value of `keycloakClientSecret` to `DEV_KEYCLOAK_CLIENT_SECRET` from your `.env`. Keep the shared value empty.
+
+Run the collection in order, or send **Get local Keycloak token** first and then **Send an email**, **List email history**, and **Get an email by ID**. The token request fills `accessToken`, and the send request saves the new email ID for the read check. Each run sends one message to the local Mailpit inbox. If the token expires, send the token request again. Use the [Git-native collection](postman/collections/email-service-integration) and [environment template](postman/environments/Email%20Service%20Local.environment.yaml) with Postman CLI. Both sets of files contain empty credential values.
+
 ## Deployment checks
 
 - Route traffic through HTTPS. Apply operator-defined request quotas and concurrency limits at the gateway, particularly for callers with the send role. Grant the history role only to trusted operators or services because it can read all stored message bodies.

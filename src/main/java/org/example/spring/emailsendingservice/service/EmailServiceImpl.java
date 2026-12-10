@@ -4,6 +4,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.example.spring.emailsendingservice.config.EmailProperties;
 import org.example.spring.emailsendingservice.common.exceptions.EmailSendingException;
+import org.example.spring.emailsendingservice.common.exceptions.EmailStatusUpdateException;
 import org.example.spring.emailsendingservice.model.postgresql.EmailRepository;
 import org.example.spring.emailsendingservice.common.exceptions.EmailNotFoundException;
 import org.example.spring.emailsendingservice.common.mapper.EmailMapper;
@@ -63,20 +64,23 @@ public class EmailServiceImpl implements EmailService {
         } catch (MailException ex) {
             log.warn("SMTP send failed for email id {} ({})", email.getId(), ex.getClass().getSimpleName());
             recordStatus(email, EmailStatus.FAILED);
-            throw new EmailSendingException(ex);
+            throw new EmailSendingException(email.getId(), ex);
         }
 
         return emailMapper.toResponseDTO(recordStatus(email, EmailStatus.SENT));
     }
 
     private Email recordStatus(Email email, EmailStatus status) {
-        email.setStatus(status);
         try {
-            return emailRepository.save(email);
+            if (emailRepository.completePendingAttempt(email.getId(), status) != 1) {
+                throw new EmailStatusUpdateException(email.getId());
+            }
+            email.setStatus(status);
+            return email;
         } catch (DataAccessException ex) {
             log.error("Could not record status {} for email id {} ({})",
                     status, email.getId(), ex.getClass().getSimpleName());
-            throw ex;
+            throw new EmailStatusUpdateException(email.getId(), ex);
         }
     }
 }

@@ -1,0 +1,17 @@
+$kind: http-request
+name: Reject anonymous send
+method: POST
+url: '{{baseUrl}}/email-sender/emails'
+order: 6000
+auth:
+  type: noauth
+body:
+  type: json
+  content: '{"to":"inbox@example.test","subject":"Anonymous test","body":"Local test message"}'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |
+      pm.test("Anonymous send returns 401", () => {
+        pm.response.to.have.status(401);
+      });

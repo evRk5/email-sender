@@ -1,0 +1,30 @@
+$kind: http-request
+name: Send an email
+method: POST
+url: '{{baseUrl}}/email-sender/emails'
+order: 1000
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |
+    {
+      "to": "inbox@example.test",
+      "subject": "Postman integration test",
+      "body": "Local test message"
+    }
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |
+      pm.test("The relay accepted the email and the API assigned an ID", () => {
+        pm.response.to.have.status(201);
+        const email = pm.response.json();
+        pm.expect(email.id).to.be.a("number").above(0);
+        pm.expect(email.status).to.eql("SENT");
+        pm.expect(email.recipient).to.eql("inbox@example.test");
+        pm.expect(email.subject).to.eql("Postman integration test");
+        pm.expect(email.body).to.eql("Local test message");
+        pm.collectionVariables.set("emailId", String(email.id));
+        pm.collectionVariables.set("createdEmail", JSON.stringify(email));
+      });

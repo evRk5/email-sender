@@ -1,0 +1,17 @@
+$kind: http-request
+name: Reject an unsupported sort field
+method: GET
+url: '{{baseUrl}}/email-sender/emails?sort=invalid'
+order: 4500
+queryParams:
+  sort: invalid
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |
+      pm.test("An unsupported sort returns 400", () => {
+        pm.response.to.have.status(400);
+        pm.expect(pm.response.json()).to.include({
+          success: false, statusCode: 400, message: "Unsupported email sort field: invalid"
+        });
+      });
